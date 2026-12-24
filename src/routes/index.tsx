@@ -3,9 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FontList } from "../components/FontList.tsx";
 import { IconList } from "../components/IconList.tsx";
 import BrowserMockup from "../islands/BrowserMockup.tsx";
+import { getAdminStatus } from "../lib/auth/admin.functions";
 import { loadHome } from "../lib/catalog.functions";
 export const Route = createFileRoute("/")({
-	loader: () => loadHome(),
+	loader: async () => {
+		const [home, admin] = await Promise.all([loadHome(), getAdminStatus()]);
+		return { ...home, signedIn: admin.signedIn };
+	},
 	head: () => ({
 		meta: [
 			{ title: "FreshFont Icon & Font Server" },
@@ -23,7 +27,7 @@ export const Route = createFileRoute("/")({
 	component: Page,
 });
 function Page() {
-	const { fonts, iconSets, origin } = Route.useLoaderData();
+	const { fonts, iconSets, origin, signedIn } = Route.useLoaderData();
 	const defaultFont = fonts[0]
 		? {
 				slug: fonts[0].slug,
@@ -56,7 +60,7 @@ function Page() {
 					<div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-12 items-start">
 						<FontList fonts={fonts} origin={origin} />
 
-						<IconList iconSets={iconSets} />
+						<IconList iconSets={iconSets} canAddIcons={signedIn} />
 					</div>
 				</div>
 			</main>

@@ -16,9 +16,10 @@ Open http://localhost:3000. The home page lists fonts and icon collections,
 with interactive font previews and copyable embed snippets. Detail pages show
 font weights or an icon collection's SVGs.
 
-Use **Search for more icons** above the icon collections to open `/icon-search`.
-Search theSVG by brand, name, or category, choose an available variant, and click
-**Add**. The server uses the installed `@thesvg/cli` to download the SVG into
+Anyone can open `/icon-search` to search and preview theSVG icons. Adding icons
+changes the shared catalog, so it needs the admin to be signed in (see
+[Admin sign-in](#admin-sign-in)). Once signed in, use **Search for more icons**
+above the icon collections, choose an available variant, and click **Add**. The server uses the installed `@thesvg/cli` to download the SVG into
 `assets/icons/thesvg/imported/<slug>/<variant>.svg`; the catalog refreshes without
 a rebuild. Existing files are preserved. Search, previews, and new downloads
 require internet access; icons already added are served locally.
@@ -32,6 +33,39 @@ bun run start      # Node/Nitro server (default port 3000)
 ```
 
 Set `PORT` to change the production port, for example `PORT=3100 bun run start`.
+
+## Admin sign-in
+
+Write actions (adding icons today, and uploads or deletes later) only run for a
+signed-in admin. Set a long random secret in the `ADMIN_TOKEN` server
+environment variable, at least 16 characters:
+
+```sh
+export ADMIN_TOKEN="$(openssl rand -hex 32)"
+bun run dev   # or bun run start in production
+```
+
+Then open `/admin`, enter the token, and you are sent to `/icon-search` with the
+**Add** buttons visible. Signing in sets a `freshfonts_admin` session cookie that
+is `HttpOnly`, `SameSite=Strict`, `Secure` on HTTPS, and expires after 7 days.
+The cookie holds a signed expiry, never the token itself. Changing
+`ADMIN_TOKEN` signs every session out. Use **Sign out** on `/admin` or
+`/icon-search` to end a session early.
+
+If `ADMIN_TOKEN` is missing or shorter than 16 characters, sign-in is turned off
+and every write action is refused, so a fresh deploy is read-only until you set
+it. Anonymous write calls get `401`; calls on a server without a token get
+`403`. Visitors who are not signed in do not see the **Add** buttons or the
+**Search for more icons** link; search and preview stay public.
+
+When adding a new write server function, add the `requireAdmin` middleware from
+`src/lib/auth/admin.functions.ts`:
+
+```ts
+export const deleteIcon = createServerFn({ method: "POST" })
+	.middleware([requireAdmin])
+	.handler(async () => { /* … */ });
+```
 
 ## Assets
 
@@ -49,14 +83,17 @@ runtime assets.
 
 Icon imports also require the installed production dependencies (`bun install
 --production`, including `@thesvg/cli`) and write access to `assets/icons/thesvg`.
-Adding icons changes the shared server catalog for all visitors.
+Adding icons changes the shared server catalog for all visitors, so it requires
+`ADMIN_TOKEN` on the server and a signed-in admin.
 
 ## Routes
 
 | URL | Behavior |
 | --- | --- |
 | `/` | Font and icon catalog |
-| `/icon-search` | Search, preview, and add theSVG icons |
+| `/icon-search` | Search and preview theSVG icons; the signed-in admin can add them |
+| `/admin` | Admin sign-in and sign-out |
+| `/admin/sign-in`, `/admin/sign-out` | Form `POST` endpoints that set or clear the admin session cookie |
 | `/fonts/<family>` | Font details and previews |
 | `/icons/<collection>` | SVG collection browser |
 | `/fonts/<family>.css` | All variants as `@font-face` rules |

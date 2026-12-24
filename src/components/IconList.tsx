@@ -5,9 +5,11 @@ import { ScrollPanel } from "./ui/ScrollPanel";
 
 interface IconListProps {
 	iconSets: IconSet[];
+	/** Only the signed-in admin can add icons, so only they see the link. */
+	canAddIcons?: boolean;
 }
 
-export function IconList({ iconSets }: IconListProps) {
+export function IconList({ iconSets, canAddIcons = false }: IconListProps) {
 	return (
 		<section className="w-full">
 			<header className="mb-4">
@@ -17,12 +19,14 @@ export function IconList({ iconSets }: IconListProps) {
 					{iconSets.length}{" "}
 					{iconSets.length === 1 ? "collection" : "collections"}
 				</p>
-				<Link
-					to="/icon-search"
-					className="ui-button ui-button-sm ui-button-outline mt-3"
-				>
-					Search for more icons
-				</Link>
+				{canAddIcons && (
+					<Link
+						to="/icon-search"
+						className="ui-button ui-button-sm ui-button-outline mt-3"
+					>
+						Search for more icons
+					</Link>
+				)}
 			</header>
 
 			{iconSets.length === 0 ? (
