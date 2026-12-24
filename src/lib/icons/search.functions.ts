@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireAdmin } from "../auth/admin.functions";
 import { addIconInput, searchInput } from "./thesvg";
 import { iconSearchService } from "./thesvg.server";
 
@@ -16,7 +17,9 @@ export const searchIcons = createServerFn({ method: "GET" })
 		}
 	});
 
+// Writes to the shared catalog, so only a signed-in admin may call it.
 export const addIcon = createServerFn({ method: "POST" })
+	.middleware([requireAdmin])
 	.validator((value: { slug: string; variant: string }) =>
 		addIconInput.parse(value),
 	)

@@ -22,3 +22,5 @@ React 19 and existing daisyUI styles. The browser never accesses filesystem or
 executes CLI commands. Validate query length, icon slug, and available variant;
 use fixed upstream URLs and argument arrays, bounded subprocess execution, and
 same-origin POST protection. No authentication system is introduced.
+(Update, Dec 2026: issue #2 later added an admin gate for write actions; see
+"Admin sign-in" in the README.)
