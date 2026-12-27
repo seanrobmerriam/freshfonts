@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
+const ADMIN_TOKEN = "asset-route-test-admin-token";
+
 test("serves fonts and nested icons for browser asset requests", async () => {
 	const directory = await mkdtemp("assets/fonts/preview-test-");
 	const slug = path.basename(directory);
@@ -20,6 +22,7 @@ test("serves fonts and nested icons for browser asset requests", async () => {
 	await writeFile(path.join(directory, "400.woff2"), fontBytes);
 	const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--port", "0"], {
 		stdio: ["ignore", "pipe", "pipe"],
+		env: { ...process.env, ADMIN_TOKEN },
 	});
 	try {
 		const origin = await new Promise<string>((resolve, reject) => {
@@ -50,9 +53,45 @@ test("serves fonts and nested icons for browser asset requests", async () => {
 		assert.ok(previewHtml.includes("Download SVG"));
 		const searchPage = await fetch(`${origin}/icon-search`);
 		assert.equal(searchPage.status, 200);
-		assert.ok((await searchPage.text()).includes("Search for icons"));
+		const searchHtml = await searchPage.text();
+		assert.ok(searchHtml.includes("Search for icons"));
+		assert.ok(searchHtml.includes("Only the site admin can add them"), "visitors are told adding is admin-only");
 		const home = await fetch(origin);
-		assert.ok((await home.text()).includes('href="/icon-search"'));
+		assert.ok(!(await home.text()).includes('href="/icon-search"'), "visitors do not see the add-icons link");
+
+		const signIn = (token: string, headers: Record<string, string> = {}) =>
+			fetch(`${origin}/admin/sign-in`, {
+				method: "POST",
+				body: new URLSearchParams({ token }),
+				headers: { "sec-fetch-site": "same-origin", ...headers },
+				redirect: "manual",
+			});
+		const wrong = await signIn("not the admin token");
+		assert.equal(wrong.status, 303);
+		assert.equal(wrong.headers.get("location"), "/admin?error=invalid");
+		assert.equal(wrong.headers.get("set-cookie"), null);
+		const crossSite = await signIn(ADMIN_TOKEN, { "sec-fetch-site": "cross-site" });
+		assert.equal(crossSite.status, 403);
+		assert.equal(crossSite.headers.get("set-cookie"), null);
+		const signedIn = await signIn(ADMIN_TOKEN);
+		assert.equal(signedIn.status, 303);
+		assert.equal(signedIn.headers.get("location"), "/icon-search");
+		const setCookie = signedIn.headers.get("set-cookie") ?? "";
+		assert.match(setCookie, /HttpOnly/);
+		assert.match(setCookie, /SameSite=Strict/);
+		const cookie = setCookie.split(";")[0];
+		const adminHome = await fetch(origin, { headers: { cookie } });
+		assert.ok((await adminHome.text()).includes('href="/icon-search"'), "the admin sees the add-icons link");
+		const adminSearch = await (await fetch(`${origin}/icon-search`, { headers: { cookie } })).text();
+		assert.ok(!adminSearch.includes("Only the site admin can add them"));
+		assert.ok(adminSearch.includes("Sign out"));
+		const signOut = await fetch(`${origin}/admin/sign-out`, {
+			method: "POST",
+			headers: { cookie, "sec-fetch-site": "same-origin" },
+			redirect: "manual",
+		});
+		assert.equal(signOut.status, 303);
+		assert.match(signOut.headers.get("set-cookie") ?? "", /Max-Age=0/);
 		for (const file of ["brands/color/example.svg", "flat.svg", "imported/example/default.svg"]) {
 			const icon = await fetch(`${origin}/icons/${collection}/${file}`, {
 				headers: { accept: "image/avif,image/webp,*/*", "sec-fetch-dest": "image" },

@@ -238,7 +238,9 @@ function IconCard({ icon, canAdd }: { icon: SearchIcon; canAdd: boolean }) {
 					</Button>
 				) : (
 					isInstalled && (
-						<p className="text-sm opacity-60 mt-2 text-center">In the catalog</p>
+						<p className="text-sm opacity-60 mt-2 text-center">
+							In the catalog
+						</p>
 					)
 				)}
 				{isInstalled && (

@@ -10,8 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CssRouteImport } from './routes/css'
 import { Route as IconSearchRouteImport } from './routes/icon-search'
+import { Route as AdminSignInRouteImport } from './routes/admin_.sign-in'
+import { Route as AdminSignOutRouteImport } from './routes/admin_.sign-out'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as ApiNameRouteImport } from './routes/api.$name'
 import { Route as FontsFamilyRouteImport } from './routes/fonts.$family'
@@ -27,6 +30,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CssRoute = CssRouteImport.update({
   id: '/css',
   path: '/css',
@@ -35,6 +43,16 @@ const CssRoute = CssRouteImport.update({
 const IconSearchRoute = IconSearchRouteImport.update({
   id: '/icon-search',
   path: '/icon-search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSignInRoute = AdminSignInRouteImport.update({
+  id: '/admin_/sign-in',
+  path: '/admin/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSignOutRoute = AdminSignOutRouteImport.update({
+  id: '/admin_/sign-out',
+  path: '/admin/sign-out',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -88,8 +106,11 @@ const IconsCollectionFileSplatRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/css': typeof CssRoute
   '/icon-search': typeof IconSearchRoute
+  '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/sign-out': typeof AdminSignOutRoute
   '/api/$': typeof ApiSplatRoute
   '/api/$name': typeof ApiNameRoute
   '/fonts/$family': typeof FontsFamilyRoute
@@ -102,8 +123,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/css': typeof CssRoute
   '/icon-search': typeof IconSearchRoute
+  '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/sign-out': typeof AdminSignOutRoute
   '/api/$': typeof ApiSplatRoute
   '/api/$name': typeof ApiNameRoute
   '/fonts/$family': typeof FontsFamilyRoute
@@ -117,8 +141,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/css': typeof CssRoute
   '/icon-search': typeof IconSearchRoute
+  '/admin_/sign-in': typeof AdminSignInRoute
+  '/admin_/sign-out': typeof AdminSignOutRoute
   '/api/$': typeof ApiSplatRoute
   '/api/$name': typeof ApiNameRoute
   '/fonts/$family': typeof FontsFamilyRoute
@@ -133,8 +160,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/css'
     | '/icon-search'
+    | '/admin/sign-in'
+    | '/admin/sign-out'
     | '/api/$'
     | '/api/$name'
     | '/fonts/$family'
@@ -147,8 +177,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/css'
     | '/icon-search'
+    | '/admin/sign-in'
+    | '/admin/sign-out'
     | '/api/$'
     | '/api/$name'
     | '/fonts/$family'
@@ -161,8 +194,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/css'
     | '/icon-search'
+    | '/admin_/sign-in'
+    | '/admin_/sign-out'
     | '/api/$'
     | '/api/$name'
     | '/fonts/$family'
@@ -176,8 +212,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   CssRoute: typeof CssRoute
   IconSearchRoute: typeof IconSearchRoute
+  AdminSignInRoute: typeof AdminSignInRoute
+  AdminSignOutRoute: typeof AdminSignOutRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ApiNameRoute: typeof ApiNameRoute
   FontsFamilyRoute: typeof FontsFamilyRoute
@@ -198,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/css': {
       id: '/css'
       path: '/css'
@@ -210,6 +256,20 @@ declare module '@tanstack/react-router' {
       path: '/icon-search'
       fullPath: '/icon-search'
       preLoaderRoute: typeof IconSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/sign-in': {
+      id: '/admin_/sign-in'
+      path: '/admin/sign-in'
+      fullPath: '/admin/sign-in'
+      preLoaderRoute: typeof AdminSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/sign-out': {
+      id: '/admin_/sign-out'
+      path: '/admin/sign-out'
+      fullPath: '/admin/sign-out'
+      preLoaderRoute: typeof AdminSignOutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/$': {
@@ -280,8 +340,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   CssRoute: CssRoute,
   IconSearchRoute: IconSearchRoute,
+  AdminSignInRoute: AdminSignInRoute,
+  AdminSignOutRoute: AdminSignOutRoute,
   ApiSplatRoute: ApiSplatRoute,
   ApiNameRoute: ApiNameRoute,
   FontsFamilyRoute: FontsFamilyRoute,
