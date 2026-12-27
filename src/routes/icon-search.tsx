@@ -2,11 +2,13 @@ import { Fieldset } from "@ark-ui/react/fieldset";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
+import { SignOutButton } from "../components/SignOutButton";
 import { Button } from "../components/ui/Button";
 import { IconImage } from "../components/ui/IconImage";
 import { SearchField } from "../components/ui/SearchField";
 import { Spinner } from "../components/ui/Spinner";
 import { VariantSelect } from "../components/ui/VariantSelect";
+import { getAdminStatus } from "../lib/auth/admin.functions";
 import { addIcon, searchIcons } from "../lib/icons/search.functions";
 import {
 	iconPreviewUrl,
@@ -15,11 +17,13 @@ import {
 } from "../lib/icons/thesvg";
 
 export const Route = createFileRoute("/icon-search")({
+	loader: () => getAdminStatus(),
 	head: () => ({ meta: [{ title: "Search for icons | Freshfonts" }] }),
 	component: IconSearchPage,
 });
 
 function IconSearchPage() {
+	const { signedIn } = Route.useLoaderData();
 	const search = useServerFn(searchIcons);
 	const [query, setQuery] = useState("");
 	const [results, setResults] = useState<{
@@ -73,14 +77,28 @@ function IconSearchPage() {
 						catalog.
 					</p>
 				</div>
-				<Link
-					to="/icons/$collection"
-					params={{ collection: "thesvg" }}
-					className="ui-button ui-button-outline ui-button-sm"
-				>
-					View added icons
-				</Link>
+				<div className="flex flex-wrap gap-2">
+					<Link
+						to="/icons/$collection"
+						params={{ collection: "thesvg" }}
+						className="ui-button ui-button-outline ui-button-sm"
+					>
+						View added icons
+					</Link>
+					{signedIn && <SignOutButton className="ui-button-sm" />}
+				</div>
 			</header>
+			{!signedIn && (
+				<p className="ui-notice mb-6 max-w-2xl">
+					<span>
+						You can search and preview icons. Only the site admin can add them
+						to the catalog.{" "}
+						<Link to="/admin" className="ui-link">
+							Admin sign-in
+						</Link>
+					</span>
+				</p>
+			)}
 			<form onSubmit={handleSearch} className="max-w-2xl">
 				<Fieldset.Root>
 					<Fieldset.Legend className="sr-only">
@@ -121,7 +139,11 @@ function IconSearchPage() {
 				className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mt-6"
 			>
 				{results?.icons.map((icon) => (
-					<IconCard key={`${results.id}-${icon.slug}`} icon={icon} />
+					<IconCard
+						key={`${results.id}-${icon.slug}`}
+						icon={icon}
+						canAdd={signedIn}
+					/>
 				))}
 			</section>
 			<p className="mt-10 text-xs opacity-60">
@@ -140,7 +162,7 @@ function IconSearchPage() {
 	);
 }
 
-function IconCard({ icon }: { icon: SearchIcon }) {
+function IconCard({ icon, canAdd }: { icon: SearchIcon; canAdd: boolean }) {
 	const add = useServerFn(addIcon);
 	const router = useRouter();
 	const [variant, setVariant] = useState(
@@ -152,7 +174,7 @@ function IconCard({ icon }: { icon: SearchIcon }) {
 	const isInstalled = installed.includes(variant);
 
 	async function handleAdd() {
-		if (adding || isInstalled) return;
+		if (!canAdd || adding || isInstalled) return;
 		setAdding(true);
 		setError("");
 		try {
@@ -164,7 +186,9 @@ function IconCard({ icon }: { icon: SearchIcon }) {
 			setInstalled((current) => [...current, variant]);
 			await router.invalidate();
 		} catch {
-			setError("Could not add this icon. Please try again.");
+			setError(
+				"Could not add this icon. If your admin session ended, sign in again.",
+			);
 		} finally {
 			setAdding(false);
 		}
@@ -193,24 +217,30 @@ function IconCard({ icon }: { icon: SearchIcon }) {
 						setError("");
 					}}
 				/>
-				<Button
-					type="button"
-					className={`ui-button mt-2 ${isInstalled ? "ui-button-outline" : "ui-button-primary"}`}
-					onClick={handleAdd}
-					disabled={adding || isInstalled}
-					aria-label={`${isInstalled ? "Added" : "Add"} ${icon.title} ${variant}`}
-				>
-					{adding ? (
-						<>
-							<Spinner label="Adding icon" />
-							Adding…
-						</>
-					) : isInstalled ? (
-						"Added"
-					) : (
-						"Add"
-					)}
-				</Button>
+				{canAdd ? (
+					<Button
+						type="button"
+						className={`ui-button mt-2 ${isInstalled ? "ui-button-outline" : "ui-button-primary"}`}
+						onClick={handleAdd}
+						disabled={adding || isInstalled}
+						aria-label={`${isInstalled ? "Added" : "Add"} ${icon.title} ${variant}`}
+					>
+						{adding ? (
+							<>
+								<Spinner label="Adding icon" />
+								Adding…
+							</>
+						) : isInstalled ? (
+							"Added"
+						) : (
+							"Add"
+						)}
+					</Button>
+				) : (
+					isInstalled && (
+						<p className="text-sm opacity-60 mt-2 text-center">In the catalog</p>
+					)
+				)}
 				{isInstalled && (
 					<a
 						className="ui-link text-sm text-center"
