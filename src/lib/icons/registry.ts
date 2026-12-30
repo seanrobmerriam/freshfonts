@@ -1,63 +1,39 @@
-import { readdir } from "node:fs/promises";
+import { assetStorage, createLocalStorage } from "../storage.server.ts";
 import type { Icon, IconSet } from "./types.ts";
 
-export const DEFAULT_ICON_DIRECTORY = "./assets/icons";
+/**
+ * Lists icon collections from the storage set by `ICON_STORAGE`, or from a
+ * local folder when `root` is given.
+ */
+export async function getIconSets(root?: string): Promise<IconSet[]> {
+	const storage =
+		root === undefined ? assetStorage("icons") : createLocalStorage(root);
+	return iconSetsFromKeys(await storage.list());
+}
 
-export async function getIconSets(
-	root = DEFAULT_ICON_DIRECTORY,
-): Promise<IconSet[]> {
-	const sets: IconSet[] = [];
-
-	for (const entry of await readdir(root, { withFileTypes: true })) {
-		if (!entry.isDirectory()) {
-			continue;
-		}
-
-		const slug = entry.name;
-		const directory = `${root}/${slug}`;
-
-		const icons = await getIcons(directory);
-
-		if (icons.length === 0) {
-			continue;
-		}
-
-		sets.push({
+/** Groups keys such as `lucide/arrows/up.svg` into collections of SVGs. */
+export function iconSetsFromKeys(keys: string[]): IconSet[] {
+	const sets = new Map<string, Icon[]>();
+	for (const key of keys) {
+		const slash = key.indexOf("/");
+		if (slash <= 0) continue;
+		const slug = key.slice(0, slash);
+		const file = key.slice(slash + 1);
+		if (!/^[a-z0-9][a-z0-9-]*$/i.test(slug)) continue;
+		if (!file.toLowerCase().endsWith(".svg")) continue;
+		if (file.split("/").some((part) => part === "" || part === "..")) continue;
+		const icons = sets.get(slug) ?? [];
+		icons.push({ name: file.replace(/\.svg$/i, ""), file });
+		sets.set(slug, icons);
+	}
+	return [...sets]
+		.map(([slug, icons]) => ({
 			slug,
 			name: slugToDisplayName(slug),
 			count: icons.length,
-			icons,
-		});
-	}
-
-	return sets.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-async function getIcons(directory: string, prefix = ""): Promise<Icon[]> {
-	const icons: Icon[] = [];
-
-	for (const entry of await readdir(directory, { withFileTypes: true })) {
-		const file = `${prefix}${entry.name}`;
-		if (entry.isDirectory()) {
-			icons.push(...(await getIcons(`${directory}/${entry.name}`, `${file}/`)));
-			continue;
-		}
-
-		if (!entry.isFile()) {
-			continue;
-		}
-
-		if (!entry.name.toLowerCase().endsWith(".svg")) {
-			continue;
-		}
-
-		icons.push({
-			name: file.replace(/\.svg$/i, ""),
-			file,
-		});
-	}
-
-	return icons.sort((a, b) => a.name.localeCompare(b.name));
+			icons: icons.sort((a, b) => a.name.localeCompare(b.name)),
+		}))
+		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function slugToDisplayName(slug: string): string {

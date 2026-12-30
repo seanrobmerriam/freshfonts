@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireAdmin } from "../auth/admin.functions";
 import { addIconInput, searchInput } from "./thesvg";
-import { iconSearchService } from "./thesvg.server";
+import { IconStorageReadOnlyError, iconSearchService } from "./thesvg.server";
 
 export const searchIcons = createServerFn({ method: "GET" })
 	.validator((value: string) => searchInput.parse(value))
@@ -28,6 +28,8 @@ export const addIcon = createServerFn({ method: "POST" })
 			return { ok: true as const, ...(await iconSearchService.add(data)) };
 		} catch (error) {
 			console.error("theSVG import failed", error);
+			if (error instanceof IconStorageReadOnlyError)
+				return { ok: false as const, error: error.message };
 			return {
 				ok: false as const,
 				error:

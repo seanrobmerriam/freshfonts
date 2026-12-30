@@ -10,6 +10,7 @@ import {
 	createAdminAuth,
 } from "../src/lib/auth/admin.ts";
 import { createIconSearchService } from "../src/lib/icons/thesvg.server.ts";
+import { createLocalStorage } from "../src/lib/storage.server.ts";
 
 const TOKEN = "correct horse battery staple 42";
 
@@ -24,7 +25,7 @@ test("an unauthenticated addIcon call is refused before anything is written", as
 	const root = await mkdtemp(path.join(tmpdir(), "freshfonts-auth-"));
 	let downloads = 0;
 	const service = createIconSearchService({
-		root,
+		storage: createLocalStorage(root),
 		loadRegistry: async () => ({
 			icons: [
 				{

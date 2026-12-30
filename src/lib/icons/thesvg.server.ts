@@ -1,18 +1,11 @@
 import { execFile } from "node:child_process";
-import { constants } from "node:fs";
-import {
-	access,
-	copyFile,
-	mkdir,
-	mkdtemp,
-	readFile,
-	rm,
-} from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
+import { type AssetStorage, assetStorage } from "../storage.server.ts";
 import {
 	addIconInput,
 	iconSlug,
@@ -77,24 +70,20 @@ async function runCli(slug: string, variant: string, directory: string) {
 	}
 }
 
-async function exists(file: string) {
-	try {
-		await access(file);
-		return true;
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-		throw error;
-	}
+/** Thrown before downloading when this server cannot keep added icons. */
+export class IconStorageReadOnlyError extends Error {
+	override name = "IconStorageReadOnlyError";
 }
 
 interface ServiceOptions {
-	root?: string;
+	/** Icon storage; keys are relative to the icons root. Defaults to `ICON_STORAGE`. */
+	storage?: AssetStorage;
 	loadRegistry?: () => Promise<unknown>;
 	runCli?: (slug: string, variant: string, directory: string) => Promise<void>;
 }
 
 export function createIconSearchService(options: ServiceOptions = {}) {
-	const root = options.root ?? path.resolve("assets/icons/thesvg");
+	const storage = () => options.storage ?? assetStorage("icons");
 	let cached:
 		| { icons: z.infer<typeof registrySchema>["icons"]; expires: number }
 		| undefined;
@@ -114,7 +103,7 @@ export function createIconSearchService(options: ServiceOptions = {}) {
 		})();
 		return pending;
 	}
-	function localFile(slug: string, variant: string) {
+	function importedFile(slug: string, variant: string) {
 		return `imported/${slug}/${variantFilename(variant)}.svg`;
 	}
 	return {
@@ -140,23 +129,20 @@ export function createIconSearchService(options: ServiceOptions = {}) {
 						Number(b.slug === query) - Number(a.slug === query) ||
 						a.title.localeCompare(b.title),
 				);
-			const icons = await Promise.all(
-				matches.slice(0, 48).map(async (icon) => ({
-					slug: icon.slug,
-					title: icon.title,
-					license: icon.license,
-					variants: icon.variants,
-					installed: (
-						await Promise.all(
-							icon.variants.map(async (variant) =>
-								(await exists(path.join(root, localFile(icon.slug, variant))))
-									? variant
-									: null,
-							),
-						)
-					).filter((variant): variant is string => variant !== null),
-				})),
+			const shown = matches.slice(0, 48);
+			// One listing per search, so bucket storage is not asked per icon.
+			const installed = new Set(
+				shown.length > 0 ? await storage().list("thesvg/imported/") : [],
 			);
+			const icons = shown.map((icon) => ({
+				slug: icon.slug,
+				title: icon.title,
+				license: icon.license,
+				variants: icon.variants,
+				installed: icon.variants.filter((variant) =>
+					installed.has(`thesvg/${importedFile(icon.slug, variant)}`),
+				),
+			}));
 			return { icons, total: matches.length };
 		},
 		async add(input: { slug: string; variant: string }) {
@@ -166,11 +152,13 @@ export function createIconSearchService(options: ServiceOptions = {}) {
 				throw new Error(
 					"This icon or variant is not available. Search again to refresh the results.",
 				);
-			const file = localFile(slug, variant);
-			const destination = path.join(root, file);
+			const file = importedFile(slug, variant);
+			const key = `thesvg/${file}`;
 			const url = `/icons/thesvg/${file}`;
-			if (await exists(destination))
-				return { status: "existing" as const, url };
+			const target = storage();
+			const problem = await target.writeProblem();
+			if (problem) throw new IconStorageReadOnlyError(problem);
+			if (await target.has(key)) return { status: "existing" as const, url };
 			const temporary = await mkdtemp(
 				path.join(tmpdir(), "freshfonts-thesvg-"),
 			);
@@ -187,15 +175,11 @@ export function createIconSearchService(options: ServiceOptions = {}) {
 				) {
 					throw new Error("theSVG returned an invalid SVG image.");
 				}
-				await mkdir(path.dirname(destination), { recursive: true });
-				try {
-					await copyFile(source, destination, constants.COPYFILE_EXCL);
-				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code === "EEXIST")
-						return { status: "existing" as const, url };
-					throw error;
-				}
-				return { status: "added" as const, url };
+				const written = await target.write(key, svg, "image/svg+xml");
+				return {
+					status: written === "written" ? ("added" as const) : ("existing" as const),
+					url,
+				};
 			} finally {
 				await rm(temporary, { recursive: true, force: true });
 			}
